@@ -1957,6 +1957,14 @@ def pm_tasks(request):
                         date=date.today(),
                         description=note_description,
                     )
+                    if task.is_start_date and task.job:
+                        JobNotes.objects.create(
+                            job_number=task.job,
+                            note=note_description,
+                            type="auto_start_date_note",
+                            user=current_employee,
+                            date=date.today(),
+                        )
                     messages.success(request, "Task note added.")
             elif action == "edit_task":
                 description = request.POST.get("description", "").strip()

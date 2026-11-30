@@ -77,7 +77,7 @@ def ensure_start_date_task(job, added_by):
 
     task = PMTasks.objects.create(
         date_added=date.today(),
-        due_date=date.today(),
+        due_date=date(2025, 1, 1),
         assigned_employee=job.project_manager,
         description="Finalize Start Date",
         job=job,

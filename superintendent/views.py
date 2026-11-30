@@ -18,6 +18,32 @@ from django.shortcuts import render, redirect
 
 def super_ajax(request):
     if request.is_ajax():
+        if 'add_job_note' in request.GET:
+            job = Jobs.objects.get(job_number=request.GET['job_number'])
+            note_text = request.GET.get('note', '').strip()
+            if not note_text:
+                return HttpResponse(json.dumps({
+                    'success': False,
+                    'error': 'Enter a note before saving it.'
+                }))
+
+            employee = Employees.objects.get(user=request.user)
+            job_note = JobNotes.objects.create(
+                job_number=job,
+                note=note_text,
+                type="employee_note",
+                user=employee,
+                date=date.today(),
+            )
+            return HttpResponse(json.dumps({
+                'success': True,
+                'note': {
+                    'date': str(job_note.date),
+                    'user': str(job_note.user),
+                    'note': job_note.note,
+                }
+            }))
+
         # if 'scheduled_toolbox_talk_id' in request.GET:
         #     send_data = {}
         #     x = ScheduledToolboxTalks.objects.get(id=request.GET['scheduled_toolbox_talk_id'])

@@ -63,6 +63,34 @@ white-space:normal;
 .tb th, .tb td { padding: 5px; border: solid 1px #777; }
 .tb th { background-color: lightblue; }
 
+.start-date-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-left: 0;
+    border-bottom: 1px solid #ced4da;
+}
+
+.start-date-tabs li {
+    list-style: none;
+}
+
+.start-date-tabs a {
+    display: block;
+    padding: 8px 16px;
+    border: 1px solid #ced4da;
+    border-radius: 4px 4px 0 0;
+    background-color: #f1f3f5 !important;
+    color: #495057 !important;
+    font-weight: 600;
+}
+
+.start-date-tabs a.active {
+    background-color: #007bff !important;
+    border-color: #007bff;
+    color: white !important;
+}
+
 
 .table td {
         }
@@ -448,11 +476,12 @@ white-space:normal;
                 </button>
             </div>
             <div class="modal-body">
-                <ul class="nav nav-pills">
-                    <li>
-                        <a href="#8a" class="active" data-toggle="tab">Change Date</a>
+                <ul class="nav start-date-tabs" role="tablist">
+                    <li class="nav-item">
+                        <a href="#8a" class="nav-link active" data-toggle="tab" role="tab">Change Date</a>
                     </li>
-                    <li><a href="#9a" data-toggle="tab">Notes</a>
+                    <li class="nav-item">
+                        <a href="#9a" class="nav-link" data-toggle="tab" role="tab">Notes</a>
                     </li>
                 </ul>
                 <div class="tab-content clearfix">
@@ -473,19 +502,23 @@ white-space:normal;
                                                 <input type="hidden" name="row_number" id="row_number"/>
                                                 <input type="hidden" name="job_number" id="job_number"/>
                                                 <br>
-                                                Explain This Change:<br>
-                                                <textarea id="date_note" name="date_note" class="form-control"
-                                                          style="min-width: 100%"></textarea>
+                                                <div id="start_date_notes" style="display: none;">
+                                                    Explain This Change:<br>
+                                                    <textarea id="date_note" name="date_note" class="form-control"
+                                                              style="min-width: 100%"></textarea>
+                                                </div>
                                                                                                     <br>
+                                                <div id="job_started_button">
                                                 <input type="checkbox" name="is_active" id="is_active" onchange="active_button_changed()" checked/> <label
                                                     for="is_active">Job Has Started </label>
+                                                </div>
                                                                                     <br>
 <div id="confirm_date_button">
-                                    <input type="checkbox" name ="confirm_date" id="confirm_date" /> <label for="confirm_date">Confirm Date for 30 More Days</label>
+                                    <input type="checkbox" name ="confirm_date" id="confirm_date" onchange="start_date_change_controls_changed()" /> <label for="confirm_date">Confirm Date for 30 More Days</label>
                                         <br>
     </div>
-                                                <div id="notify_super_button">
-                                    <input type="checkbox" name ="notify_super" id="notify_super" checked /> <label for="notify_super">Notify Superintendent?</label>
+                                                <div id="notify_super_button" style="display: none;">
+                                    <input type="checkbox" name ="notify_super" id="notify_super" /> <label for="notify_super">Notify Superintendent?</label>
                                                 </div>
                                                 <br>
 
@@ -499,6 +532,7 @@ white-space:normal;
 
                     <div class="tab-pane" id="9a">
                         <div style="margin-top: 12px" class="table-responsive">
+                            <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick="add_start_date_note()">Add Note</button>
                             <div id="notes_tab">
                             </div>
                         </div>
@@ -507,7 +541,7 @@ white-space:normal;
 
             </div>
             <div class="modal-footer">
-                                                                <button type="button" class="btn btn-primary" id="hide_button" onclick="change_start_date()"
+                                                                <button type="button" class="btn btn-primary" id="save_start_button" onclick="change_start_date()" style="display: none;"
                                                        data-dismiss="modal" > Save Changes
                                                 </button>
                 <div id="hide_this"><h3>Processing, Please Wait</h3></div>
@@ -1132,6 +1166,7 @@ white-space:normal;
 
 
 var original_start_date = "Test"
+var original_is_active = false
 
 function check_if_start_date_changed(){
     if (original_start_date != pmform.start_date.value){
@@ -1142,7 +1177,24 @@ function check_if_start_date_changed(){
         confirm_date_button.style.display = "block"
         pmform.confirm_date.checked = false
     }
+    start_date_change_controls_changed()
+}
 
+function start_date_change_controls_changed(){
+    var dateChanged = original_start_date != pmform.start_date.value
+    var confirmDate = pmform.confirm_date.checked
+    var hideJobStarted = dateChanged || confirmDate
+
+    document.getElementById("job_started_button").style.display = hideJobStarted ? "none" : "block"
+
+    if (!pmform.is_active.checked && (dateChanged || confirmDate)){
+        document.getElementById("start_date_notes").style.display = "block"
+        document.getElementById("save_start_button").style.display = "inline-block"
+    }
+    else if (!pmform.is_active.checked){
+        document.getElementById("start_date_notes").style.display = "none"
+        document.getElementById("save_start_button").style.display = "none"
+    }
 }
 
 function go_to_job(jobnumber){
@@ -1176,44 +1228,92 @@ window.onload = function() {
 
 function populate_start_date_modal(jobnumber,startdate,is_active,x){
        original_start_date = pmform.start_date.value
-    confirm_date_button.style.display = "block"
-    pmform.confirm_date.checked = false
+     document.getElementById("job_started_button").style.display = "block"
+     confirm_date_button.style.display = "block"
+     pmform.confirm_date.checked = false
     $.ajax({
         method: 'GET',
         url: '/superintendent/super_ajax',
         data: {'job_number':jobnumber,'build_notes': "True"},
         success: function (data) {
             parsedData = JSON.parse(data);
-            let text = "<table border='1' class='table display'>"
-            text += "<thead><tr><th width='10%'>Date</th><th width='10%'>User</th><th class='col'>Note</th></tr></thead>"
-            parsedData.notes.forEach((element) => {
-                text += "<tr><td width='10%'>" + element.date + "</td><td width='10%'>" + element.user + "</td><td>" + element.note + "</td></tr>";
-            })
-            text += "</table>"
-            document.getElementById("notes_tab").innerHTML = text;
+            render_start_date_notes(parsedData.notes);
             adjusted_date = parsedData.start_date
             document.getElementById("title").innerHTML = parsedData.job_name
             pmform.date_note.value=""
             pmform.start_date.value=adjusted_date
-            pmform.row_number.value=x.rowIndex
+            var table = $('#jobs_table').DataTable()
+            pmform.row_number.value=table.row($(x).closest('tr')).index()
             pmform.job_number.value=jobnumber
+            original_is_active = parsedData.is_active == true
             if (parsedData.is_active == true){
                 pmform.is_active.checked = true
                 pmform.confirm_date.checked = false
                 pmform.notify_super.checked = false
                 document.getElementById("start_date_input").style.display = "none"
+                document.getElementById("start_date_notes").style.display = "none"
                 document.getElementById("confirm_date_button").style.display = "none"
                 document.getElementById("notify_super_button").style.display = "none"
+                document.getElementById("save_start_button").style.display = "inline-block"
             }
             else{
                 pmform.is_active.checked = false
+                pmform.notify_super.checked = false
                 document.getElementById("start_date_input").style.display = "block"
+                document.getElementById("start_date_notes").style.display = "none"
                 document.getElementById("confirm_date_button").style.display = "block"
-                document.getElementById("notify_super_button").style.display = "block"
+                document.getElementById("notify_super_button").style.display = "none"
+                document.getElementById("save_start_button").style.display = "none"
             }
         }
     })
 
+}
+
+function render_start_date_notes(notes){
+    let text = "<table border='1' class='table display'>"
+    text += "<thead><tr><th width='10%'>Date</th><th width='10%'>User</th><th class='col'>Note</th></tr></thead>"
+    notes.forEach((element) => {
+        text += "<tr><td width='10%'>" + element.date + "</td><td width='10%'>" + element.user + "</td><td>" + element.note + "</td></tr>";
+    })
+    text += "</table>"
+    document.getElementById("notes_tab").innerHTML = text;
+}
+
+function add_start_date_note(){
+    const noteText = window.prompt("Enter note:");
+    if (noteText === null || noteText.trim() === "") {
+        return;
+    }
+
+    $.ajax({
+        method: 'GET',
+        url: '/superintendent/super_ajax',
+        data: {
+            'add_job_note': 'True',
+            'job_number': pmform.job_number.value,
+            'note': noteText.trim()
+        },
+        success: function (data) {
+            const parsedData = JSON.parse(data);
+            if (!parsedData.success) {
+                alert(parsedData.error || "Unable to save note.");
+                return;
+            }
+            const table = document.getElementById("notes_tab").querySelector("table");
+            if (!table) {
+                return;
+            }
+            const row = table.insertRow(-1);
+            [parsedData.note.date, parsedData.note.user, parsedData.note.note].forEach((value) => {
+                const cell = row.insertCell(-1);
+                cell.textContent = value;
+            });
+        },
+        error: function () {
+            alert("Unable to save note.");
+        }
+    });
 }
 
 
@@ -1227,42 +1327,20 @@ function change_start_date(){
         success: function (data) {
             parsedData = JSON.parse(data);
             if (parsedData.email_sent){alert("Email Sent")}
-            else {alert("Email Not Sent")}
-            table = document.getElementById("jobs_table");
-            rows= table.rows;
-            sorted = "true"
-            for (i = 2; i < (rows.length - 1); i++) {
-                greater = moment(table.rows[i].cells[2].innerHTML.substring(12,23),'MMM-DD-YYYY')
-                lesser = moment(table.rows[i-1].cells[2].innerHTML.substring(12,23),'MMM-DD-YYYY')
-                if (greater < lesser){
-                    sorted = "false";
-                    break;
-                }
+            var jobsTable = $('#jobs_table').DataTable();
+            var clickedRow = jobsTable.row(Number(pmform.row_number.value));
+            var dateCell = jobsTable.cell(clickedRow.index(), 2);
+            dateCell.data("<a href='#'>" + parsedData.new_date + "</a>");
+            if (pmform.confirm_date.checked){
+                dateCell.node().style.backgroundColor = ""
             }
-
-            document.getElementById("jobs_table").rows[pmform.row_number.value].cells[2].innerHTML = "<a href='#'>" + parsedData.new_date + "</a>"
-if (pmform.confirm_date.checked){            document.getElementById("jobs_table").rows[pmform.row_number.value].cells[2].style.backgroundColor = ""}
-            if (parsedData.is_active == "true"){
+            if (parsedData.is_active == "true" || parsedData.is_active === true){
                 if ('{{search5_exists}}'){
-                    document.getElementById("jobs_table").deleteRow(pmform.row_number.value)
+                    clickedRow.remove().draw(false)
                     return;
                 }
             }
-            if (sorted == "false"){return}
-            newdate =moment(table.rows[pmform.row_number.value].cells[2].innerHTML.substring(12,23),'MMM-DD-YYYY')
-            for (i = 1; i < (rows.length - 1); i++) {
-                if (i != pmform.row_number.value){
-                    existingdate = moment(table.rows[i].cells[2].innerHTML.substring(12,23),'MMM-DD-YYYY')
-                    if (newdate > existingdate){break;}
-                }
-            }
-            for (j = i; j < (rows.length - 1); j++) {
-                if (j != pmform.row_number.value){
-                    existingdate = moment(table.rows[j].cells[2].innerHTML.substring(12,23),'MMM-DD-YYYY')
-                    if (newdate < existingdate){break;}
-                }
-            }
-            rows[pmform.row_number.value].parentNode.insertBefore(rows[pmform.row_number.value],rows[j]);
+            jobsTable.order([2, 'asc']).draw(false);
         }
     })
 }
@@ -1331,14 +1409,20 @@ function active_button_changed(){
     if(pmform.is_active.checked == true){
         pmform.confirm_date.checked = false
         pmform.notify_super.checked = false
+        document.getElementById("job_started_button").style.display = "block"
         document.getElementById("start_date_input").style.display = "none"
+        document.getElementById("start_date_notes").style.display = "block"
         document.getElementById("confirm_date_button").style.display = "none"
         document.getElementById("notify_super_button").style.display = "none"
+        document.getElementById("save_start_button").style.display = "inline-block"
     }
     else{
+        document.getElementById("job_started_button").style.display = "block"
         document.getElementById("start_date_input").style.display = "block"
+        document.getElementById("start_date_notes").style.display = original_is_active ? "block" : "none"
         document.getElementById("confirm_date_button").style.display = "block"
-        document.getElementById("notify_super_button").style.display = "block"
+        document.getElementById("notify_super_button").style.display = "none"
+        document.getElementById("save_start_button").style.display = original_is_active ? "inline-block" : "none"
     }
 }
     </script>
