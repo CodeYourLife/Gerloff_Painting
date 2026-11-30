@@ -142,7 +142,7 @@
     </div>
 {% else %}
     {% if read_only %}
-        <p class="text-muted mb-0">No open PM tasks for this job.</p>
+        <p class="text-muted mb-0">No {% if show_closed %}completed{% else %}open{% endif %} PM tasks for this job.</p>
     {% else %}
         <div class="alert alert-info">No {% if show_closed %}closed{% else %}incomplete{% endif %} PM tasks found.</div>
     {% endif %}
