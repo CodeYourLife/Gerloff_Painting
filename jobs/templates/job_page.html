@@ -5,6 +5,10 @@
 {% block nav_item_jobs %}active{% endblock nav_item_jobs %}
 
 {% block extra_head %}
+{% if can_view_pm_tasks %}
+    {% include 'pm_tasks_table_styles.html' %}
+    {% if not job.is_closed %}{% include 'pm_task_modal_styles.html' %}{% endif %}
+{% endif %}
 <style type="text/css" class="init">
 #notes_table thead {
     display: none;
@@ -75,6 +79,10 @@ float: left !important;
         .modal-content {
             width: fit-content;
         }
+
+#addTaskModal .modal-content {
+    width: 100%;
+}
 
 #add-remove-button-container .btn {
     padding: 5px 5px;
@@ -1612,6 +1620,35 @@ float: left !important;
         </div>
 
 
+{% if can_view_pm_tasks %}
+<div class="card">
+    <div class="card-header" id="headingPmTasks">
+        <h5 class="mb-0">
+            <button class="btn btn-link{% if not pm_tasks_expanded %} collapsed{% endif %}" type="button"
+                    data-toggle="collapse" data-target="#collapsePmTasks"
+                    aria-expanded="{{ pm_tasks_expanded|yesno:'true,false' }}" aria-controls="collapsePmTasks">
+                {{ open_pm_tasks|length }} - Open PM Tasks
+            </button>
+        </h5>
+    </div>
+    <div id="collapsePmTasks" class="collapse{% if pm_tasks_expanded %} show{% endif %}" aria-labelledby="headingPmTasks">
+        <div class="card-body">
+            <div class="mb-3">
+                <a class="btn btn-outline-primary mr-1" href="{% url 'pm_tasks' %}">Go to Task Page</a>
+                <button class="btn btn-success" type="button" data-toggle="modal" data-target="#addTaskModal"
+                        {% if job.is_closed %}disabled title="New tasks can only be linked to open jobs"{% endif %}>
+                    Add New Task
+                </button>
+            </div>
+            {% include 'pm_tasks_table.html' with tasks=open_pm_tasks read_only=True only %}
+        </div>
+    </div>
+</div>
+{% if not job.is_closed %}
+    {% include 'pm_task_add_modal.html' with task_job=job %}
+{% endif %}
+{% endif %}
+
 <!--tickets not done 2-->
 {% if tickets_not_done %}
     <div class="card">
@@ -2270,6 +2307,18 @@ float: left !important;
 {% endblock %}
 
 {% block extra_scripts %}
+{% if can_view_pm_tasks and not job.is_closed %}
+<script>
+    $(function () {
+        $('#task_assigned_employee').select2({
+            width: '100%',
+            dropdownParent: $('#addTaskModal'),
+            placeholder: 'Leave unassigned',
+            allowClear: true
+        });
+    });
+</script>
+{% endif %}
 <script src="https://www.jqueryscript.net/demo/Two-side-Multi-Select-Plugin-with-jQuery-multiselect-js/js/multiselect.js"></script>
 <script>
 function copyJobFolderPath(inputId) {

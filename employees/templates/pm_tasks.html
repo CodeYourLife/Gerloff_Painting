@@ -4,209 +4,12 @@
 {% block nav_item_employees %}active{% endblock nav_item_employees %}
 
 {% block extra_head %}
+{% include 'pm_tasks_table_styles.html' %}
+{% include 'pm_task_modal_styles.html' %}
 <style>
     .pm-task-card { border-left: 5px solid #6c757d; }
     .pm-task-card.pm-task-started { border-left-color: #ffc107; }
     .pm-task-card.pm-task-complete { border-left-color: #28a745; }
-    .pm-task-description { white-space: pre-wrap; }
-    .pm-task-note { border-top: 1px solid #e9ecef; padding-top: .6rem; margin-top: .6rem; }
-
-    .pm-task-modal .modal-content {
-        border: 0;
-        border-radius: 14px;
-        box-shadow: 0 12px 35px rgba(0, 0, 0, .2);
-        overflow: hidden;
-    }
-
-    .pm-task-modal .modal-header {
-        background: linear-gradient(135deg, #343a40, #495057);
-        color: #fff;
-        border-bottom: 0;
-        padding: 1.25rem 1.5rem;
-    }
-
-    .pm-task-modal .modal-title {
-        font-weight: 600;
-        letter-spacing: .01em;
-    }
-
-    .pm-task-modal .modal-subtitle {
-        color: rgba(255, 255, 255, .72);
-        font-size: .85rem;
-        margin-top: .2rem;
-    }
-
-    .pm-task-modal .close {
-        color: #fff;
-        opacity: .8;
-        text-shadow: none;
-    }
-
-    .pm-task-modal .modal-body {
-        padding: 1.5rem;
-    }
-
-    .pm-task-modal .form-group {
-        margin-bottom: 1.15rem;
-    }
-
-    .pm-task-modal label {
-        color: #343a40;
-        font-size: .9rem;
-        font-weight: 600;
-        margin-bottom: .4rem;
-    }
-
-    .pm-task-modal .form-control {
-        border-radius: 7px;
-        min-height: 42px;
-    }
-
-    .pm-task-modal .select2-container {
-        width: 100% !important;
-    }
-
-    .pm-task-modal .select2-container--default .select2-selection--single {
-        border: 1px solid #ced4da;
-        border-radius: 7px;
-        height: 42px;
-        padding: 6px 10px;
-    }
-
-    .pm-task-modal .select2-container--default .select2-selection--single .select2-selection__rendered {
-        line-height: 27px;
-    }
-
-    .pm-task-modal .select2-container--default .select2-selection--single .select2-selection__arrow {
-        height: 40px;
-    }
-
-    .pm-task-modal textarea.form-control {
-        min-height: 100px;
-        resize: vertical;
-    }
-
-    .pm-task-modal .field-help {
-        color: #6c757d;
-        font-size: .78rem;
-        font-weight: 400;
-    }
-
-    .pm-task-modal .modal-footer {
-        background: #f8f9fa;
-        border-top: 1px solid #e9ecef;
-        padding: 1rem 1.5rem;
-    }
-
-    .pm-task-table th {
-        background: #343a40;
-        color: #fff;
-        font-size: .82rem;
-        padding: .45rem .6rem;
-        white-space: nowrap;
-    }
-
-    .pm-task-table th:first-child {
-        text-align: left !important;
-    }
-
-    .pm-task-table td {
-        font-size: .9rem;
-        padding: .45rem .6rem;
-        vertical-align: middle;
-    }
-
-    .pm-task-row {
-        cursor: pointer;
-    }
-
-    .pm-task-row.pm-task-work-order > td {
-        background-color: #f4fbf6;
-    }
-
-    .pm-task-row.pm-task-work-order > td:first-child {
-        border-left: 3px solid #8bcf9b;
-    }
-
-    .pm-task-row.pm-task-start-date > td {
-        background-color: #fffaf0;
-    }
-
-    .pm-task-row.pm-task-start-date > td:first-child {
-        border-left: 3px solid #e6c35a;
-    }
-
-    .pm-task-row:hover {
-        background: #f8f9fa;
-    }
-
-    .pm-task-table .task-description-cell {
-        line-height: 1.25;
-        min-width: 260px;
-        text-align: left !important;
-        white-space: normal;
-        word-break: break-word;
-    }
-
-    .pm-task-table .task-actions {
-        min-width: 250px;
-        white-space: nowrap;
-    }
-
-    .pm-task-table .task-actions > .d-flex {
-        align-items: flex-start;
-        flex-wrap: nowrap !important;
-    }
-
-    .pm-task-table .task-actions .task-inline-form,
-    .pm-task-table .task-actions .task-action-button,
-    .pm-task-table .task-actions .task-date-adjust-button {
-        flex: 0 0 auto;
-    }
-
-    .pm-task-table .task-action-button {
-        font-size: .8rem;
-        font-weight: 600;
-        line-height: 1.2;
-        min-width: 76px;
-        padding: .3rem .5rem;
-    }
-
-    .pm-task-table .task-date-adjust-button {
-        font-size: 1rem;
-        font-weight: 700;
-        line-height: 1.2;
-        min-width: 34px;
-        padding: .25rem .4rem;
-    }
-
-    .pm-task-table .task-actions .mb-1 {
-        margin-bottom: 0 !important;
-    }
-
-    .pm-task-details {
-        background: #f8f9fa;
-        border-top: 1px solid #dee2e6;
-        padding: 1rem;
-    }
-
-    .pm-task-details .detail-label {
-        color: #6c757d;
-        font-size: .75rem;
-        font-weight: 700;
-        letter-spacing: .04em;
-        text-transform: uppercase;
-    }
-
-    .pm-task-details .detail-value {
-        margin-bottom: .75rem;
-    }
-
-    @media (max-width: 767.98px) {
-        .pm-task-table {
-            min-width: 900px;
-        }
-    }
 </style>
 {% endblock %}
 
@@ -228,6 +31,9 @@
         <button type="button" class="btn btn-success" data-toggle="modal" data-target="#addTaskModal">
             Add New Task
         </button>
+        <button type="button" class="btn btn-outline-primary" data-toggle="modal" data-target="#autoScheduleModal">
+            Auto Organize Field Docs
+        </button>
     </div>
 
     <div class="border rounded bg-light px-3 py-2 mb-3">
@@ -247,65 +53,8 @@
         </form>
     </div>
 
-    <div class="modal fade pm-task-modal" id="addTaskModal" tabindex="-1" role="dialog" aria-labelledby="addTaskModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <div>
-                        <h5 class="modal-title mb-0" id="addTaskModalLabel">Add New PM Task</h5>
-                        <div class="modal-subtitle">Create a task and optionally assign a job, employee, or due date.</div>
-                    </div>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <form method="post">
-                    <div class="modal-body">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="create_task">
-                        <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
-                        {% if show_closed %}<input type="hidden" name="show_closed" value="1">{% endif %}
-                        <div class="form-row">
-                            <div class="form-group col-12">
-                                <label for="task_description">Task description <span class="text-danger">*</span></label>
-                                <input class="form-control" type="text" id="task_description" name="description" placeholder="What needs to be done?" required>
-                            </div>
-                            <div class="form-group col-12">
-                                <label for="additional_notes">Additional notes <span class="field-help">(optional)</span></label>
-                                <textarea class="form-control" id="additional_notes" name="additional_notes" rows="3" placeholder="Add any helpful details"></textarea>
-                            </div>
-                            <div class="form-group col-12">
-                                <label for="task_assigned_employee">Assigned employee <span class="field-help">(optional)</span></label>
-                                <select class="form-control" id="task_assigned_employee" name="assigned_employee" data-placeholder="Leave unassigned">
-                                    <option value="">Leave unassigned</option>
-                                    {% for employee in assignment_employees %}
-                                        <option value="{{ employee.id }}">{{ employee.last_name }}, {{ employee.first_name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="form-group col-md-8">
-                                <label for="task_job">Job <span class="field-help">(optional)</span></label>
-                                <select class="form-control" id="task_job" name="job" data-placeholder="No job selected">
-                                    <option value="">No job selected</option>
-                                    {% for job in jobs %}
-                                        <option value="{{ job.job_number }}">{{ job.job_number }} - {{ job.job_name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="form-group col-12">
-                                <label for="task_due_date">Due date <span class="field-help">(optional)</span></label>
-                                <input class="form-control" type="date" id="task_due_date" name="due_date">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-success px-4">Add Task</button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
+    {% include 'pm_task_add_modal.html' %}
+    {% include 'pm_task_schedule_modal.html' %}
 
     <div class="modal fade pm-task-modal" id="editTaskModal" tabindex="-1" role="dialog" aria-labelledby="editTaskModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
@@ -493,137 +242,12 @@
         </div>
     </div>
 
-    {% if tasks %}
-        <div class="table-responsive">
-            <table class="table table-bordered table-hover pm-task-table mb-5">
-                <thead>
-                    <tr>
-                        <th>Description</th>
-                        <th>Assigned Employee</th>
-                        <th>Job</th>
-                        <th>Date Assigned</th>
-                        <th>Date Due</th>
-                        {% if show_closed %}
-                            <th>Date Complete</th>
-                        {% else %}
-                            <th>Actions</th>
-                        {% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for task in tasks %}
-                        <tr class="pm-task-row{% if task.is_work_order %} pm-task-work-order{% endif %}{% if task.is_start_date %} pm-task-start-date{% endif %}" data-details="#task-details-{{ task.id }}">
-                            <td class="task-description-cell">
-                                {{ task.description }}
-                                {% if task.is_work_order and task.job and task.job.start_date %}
-                                    <small class="{% if task.job.is_start_date_guessed %}text-danger{% else %}text-success{% endif %} ml-1">
-                                        {% if task.job.is_start_date_guessed %}
-                                            (Start Date Guessed: {{ task.job.start_date|date:'m/d/Y' }})
-                                        {% else %}
-                                            (Start date: {{ task.job.start_date|date:'m/d/Y' }})
-                                        {% endif %}
-                                    </small>
-                                {% endif %}
-                            </td>
-                            <td>{% if task.assigned_employee %}{{ task.assigned_employee }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}</td>
-                            <td>{% if task.job %}{{ task.job.job_name }}{% else %}<span class="text-muted">No job</span>{% endif %}</td>
-                            <td>{{ task.date_added|date:'m/d/Y' }}</td>
-                            <td>{% if task.due_date %}{{ task.due_date|date:'m/d/Y' }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
-                            {% if show_closed %}
-                                <td>{{ task.date_completed|date:'m/d/Y' }}</td>
-                            {% else %}
-                            <td class="task-actions">
-                                <div class="d-flex flex-nowrap">
-                                {% if task.date_completed %}
-                                    <button class="btn btn-secondary task-action-button mr-1 mb-1" type="button" disabled>Started</button>
-                                {% elif task.date_started %}
-                                    <form method="post" class="task-inline-form mr-1 mb-1" onclick="event.stopPropagation();">
-                                        {% csrf_token %}<input type="hidden" name="action" value="unstart_task"><input type="hidden" name="task_id" value="{{ task.id }}"><input type="hidden" name="employee_filter" value="{{ employee_filter }}">
-                                        <button class="btn btn-secondary task-action-button" type="submit">Started</button>
-                                    </form>
-                                {% else %}
-                                    <form method="post" class="task-inline-form mr-1 mb-1" onclick="event.stopPropagation();">
-                                        {% csrf_token %}<input type="hidden" name="action" value="start_task"><input type="hidden" name="task_id" value="{{ task.id }}"><input type="hidden" name="employee_filter" value="{{ employee_filter }}">
-                                        <button class="btn btn-warning task-action-button" type="submit">Started</button>
-                                    </form>
-                                {% endif %}
-                                {% if task.date_completed %}
-                                    <button class="btn btn-success task-action-button mb-1" type="button" disabled>Finished</button>
-                                {% else %}
-                                    <button class="btn btn-success task-action-button mb-1 finish-task-button" type="button"
-                                            data-toggle="modal" data-target="#finishTaskModal" data-task-id="{{ task.id }}">Finished</button>
-                                {% endif %}
-                                <form method="post" class="task-inline-form mr-1 mb-1" onclick="event.stopPropagation();">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="adjust_due_date">
-                                    <input type="hidden" name="task_id" value="{{ task.id }}">
-                                    <input type="hidden" name="days" value="-1">
-                                    <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
-                                    <button class="btn btn-outline-secondary task-date-adjust-button" type="submit"
-                                            title="Move due date back one day" aria-label="Move due date back one day">&uarr;</button>
-                                </form>
-                                <form method="post" class="task-inline-form mb-1" onclick="event.stopPropagation();">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="adjust_due_date">
-                                    <input type="hidden" name="task_id" value="{{ task.id }}">
-                                    <input type="hidden" name="days" value="1">
-                                    <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
-                                    <button class="btn btn-outline-secondary task-date-adjust-button" type="submit"
-                                            title="Move due date forward one day" aria-label="Move due date forward one day">&darr;</button>
-                                </form>
-                                </div>
-                            </td>
-                            {% endif %}
-                        </tr>
-                        <tr>
-                            <td colspan="6" class="p-0 border-top-0">
-                                <div id="task-details-{{ task.id }}" class="collapse">
-                                    <div class="pm-task-details">
-                                        <div class="mb-2">
-                                            <div>
-                                                <button type="button" class="btn btn-sm btn-outline-primary edit-task-button mr-1"
-                                                        data-toggle="modal" data-target="#editTaskModal"
-                                                        data-task-id="{{ task.id }}"
-                                                        data-description="{{ task.description|escape }}"
-                                                        data-assigned-employee="{{ task.assigned_employee_id|default:'' }}"
-                                                        data-job="{{ task.job_id|default:'' }}"
-                                                        data-completed="{% if task.date_completed %}1{% else %}0{% endif %}"
-                                                        data-due-date="{% if task.due_date %}{{ task.due_date|date:'Y-m-d' }}{% endif %}">
-                                                    Edit Task
-                                                </button>
-                                                <button type="button" class="btn btn-sm btn-primary add-note-button"
-                                                        data-toggle="modal" data-target="#addNoteModal"
-                                                        data-task-id="{{ task.id }}">
-                                                    Add Note
-                                                </button>
-                                                {% if task.job %}
-                                                    <a href="{% url 'job_page' task.job.job_number %}" class="btn btn-sm btn-outline-info">Go to Job</a>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                        {% for note in task.notes.all %}
-                                            <div class="pm-task-note">
-                                                <div class="small text-muted">{{ note.date|date:'m/d/Y' }} by {{ note.employee }}</div>
-                                                <div class="pm-task-description">{{ note.description }}</div>
-                                            </div>
-                                        {% empty %}
-                                            <div class="text-muted">No notes yet.</div>
-                                        {% endfor %}
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    {% else %}
-        <div class="alert alert-info">No {% if show_closed %}closed{% else %}incomplete{% endif %} PM tasks found.</div>
-    {% endif %}
+    {% include 'pm_tasks_table.html' %}
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
+{% include 'pm_task_schedule_script.html' %}
 <script>
     $(function () {
         function initTaskSelect(selector, modalSelector) {
@@ -640,12 +264,30 @@
         initTaskSelect('#task_assigned_employee, #task_job', '#addTaskModal');
         initTaskSelect('#edit_task_assigned_employee, #edit_task_job', '#editTaskModal');
 
+        $('#task_job').on('change', function () {
+            var projectManager = $(this).find('option:selected').attr('data-project-manager');
+            var assignee = $('#task_assigned_employee').val(projectManager || '');
+            if (assignee.val() === null) {
+                assignee.val('');
+            }
+            assignee.trigger('change');
+        });
+
         $('.pm-task-row').on('click', function (event) {
             if ($(event.target).closest('form, button, a, select, input, textarea, label').length) {
                 return;
             }
             $($(this).data('details')).collapse('toggle');
         });
+
+        var linkedTask = document.getElementById(window.location.hash.slice(1));
+        if (linkedTask && linkedTask.matches('.pm-task-row[data-details]')) {
+            $($(linkedTask).data('details'))
+                .one('shown.bs.collapse', function () {
+                    linkedTask.scrollIntoView({block: 'start'});
+                })
+                .collapse('show');
+        }
 
         $('#editTaskModal').on('show.bs.modal', function (event) {
             var button = $(event.relatedTarget);
