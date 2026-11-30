@@ -1798,7 +1798,7 @@ def pm_tasks(request):
         messages.error(request, "Your login is not linked to an employee record.")
         return redirect("employees_home")
 
-    employee_filter = request.GET.get("employee", "")
+    employee_filter = request.GET.get("employee", str(current_employee.id))
     show_closed = request.GET.get("closed") == "1"
 
     if request.method == "POST":
