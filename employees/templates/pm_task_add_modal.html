@@ -1,0 +1,74 @@
+<div class="modal fade pm-task-modal" id="addTaskModal" tabindex="-1" role="dialog" aria-labelledby="addTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title mb-0" id="addTaskModalLabel">Add New PM Task</h5>
+                    {% if task_job %}
+                        <div class="modal-subtitle">{{ task_job.job_number }} - {{ task_job.job_name }}</div>
+                    {% else %}
+                        <div class="modal-subtitle">Create a task and optionally assign a job, employee, or due date.</div>
+                    {% endif %}
+                </div>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form method="post"{% if task_job %} action="{% url 'pm_tasks' %}"{% endif %}>
+                <div class="modal-body">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_task">
+                    {% if task_job %}
+                        <input type="hidden" name="job" value="{{ task_job.job_number }}">
+                        <input type="hidden" name="return_to_job" value="1">
+                    {% else %}
+                        <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
+                        {% if show_closed %}<input type="hidden" name="show_closed" value="1">{% endif %}
+                    {% endif %}
+                    <div class="form-row">
+                        <div class="form-group col-12">
+                            <label for="task_description">Task description <span class="text-danger">*</span></label>
+                            <input class="form-control" type="text" id="task_description" name="description" placeholder="What needs to be done?" required>
+                        </div>
+                        <div class="form-group col-12">
+                            <label for="additional_notes">Additional notes <span class="field-help">(optional)</span></label>
+                            <textarea class="form-control" id="additional_notes" name="additional_notes" rows="3" placeholder="Add any helpful details"></textarea>
+                        </div>
+                        {% if not task_job %}
+                            <div class="form-group col-12">
+                                <label for="task_job">Job <span class="field-help">(optional)</span></label>
+                                <select class="form-control" id="task_job" name="job" data-placeholder="No job selected">
+                                    <option value="">No job selected</option>
+                                    {% for job in jobs %}
+                                        <option value="{{ job.job_number }}" data-project-manager="{{ job.project_manager_id|default_if_none:'' }}">
+                                            {{ job.job_number }} - {{ job.job_name }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        {% endif %}
+                        <div class="form-group col-12">
+                            <label for="task_assigned_employee">Assigned employee <span class="field-help">(optional)</span></label>
+                            <select class="form-control" id="task_assigned_employee" name="assigned_employee" data-placeholder="Leave unassigned">
+                                <option value="">Leave unassigned</option>
+                                {% for employee in assignment_employees %}
+                                    <option value="{{ employee.id }}"{% if task_job.project_manager_id == employee.id %} selected{% endif %}>
+                                        {{ employee.last_name }}, {{ employee.first_name }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group col-12">
+                            <label for="task_due_date">Due date <span class="field-help">(optional)</span></label>
+                            <input class="form-control" type="date" id="task_due_date" name="due_date">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success px-4">Add Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

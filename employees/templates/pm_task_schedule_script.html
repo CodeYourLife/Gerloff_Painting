@@ -1,0 +1,77 @@
+<script>
+    (function () {
+        const form = document.getElementById('autoScheduleForm');
+        const manager = form.elements.schedule_manager;
+        const start = form.elements.schedule_start;
+        const jobsPerDay = form.elements.jobs_per_day;
+        const preview = document.getElementById('schedule_preview');
+        const empty = document.getElementById('schedule_empty');
+        const process = form.querySelector('button[type="submit"]');
+        const rows = [...preview.querySelectorAll('tr[data-manager]')].map(row => ({
+            row,
+            checkbox: row.querySelector('input[type="checkbox"]'),
+            due: row.querySelector('input[type="date"]')
+        }));
+
+        function isWeekend(date) {
+            return date.getUTCDay() === 0 || date.getUTCDay() === 6;
+        }
+
+        function advanceToWeekday(date) {
+            while (isWeekend(date)) {
+                date.setUTCDate(date.getUTCDate() + 1);
+            }
+        }
+
+        function updateSchedule() {
+            const perDay = jobsPerDay.valueAsNumber;
+            const day = start.valueAsDate;
+            const ready = start.validity.valid && jobsPerDay.validity.valid;
+            let visibleCount = 0;
+            let selectedCount = 0;
+            if (ready) {
+                advanceToWeekday(day);
+            }
+
+            rows.forEach(({row, checkbox, due}) => {
+                const visible = row.dataset.manager === manager.value;
+                const selected = visible && checkbox.checked;
+                row.hidden = !visible;
+                checkbox.disabled = !visible;
+                due.disabled = !selected || !ready;
+                due.min = start.value;
+                due.value = '';
+                due.setCustomValidity('');
+
+                if (visible) {
+                    visibleCount += 1;
+                }
+                if (selected && ready) {
+                    if (selectedCount > 0 && selectedCount % perDay === 0) {
+                        day.setUTCDate(day.getUTCDate() + 1);
+                        advanceToWeekday(day);
+                    }
+                    if (day.getUTCFullYear() <= 9999) {
+                        due.value = day.toISOString().slice(0, 10);
+                    }
+                    selectedCount += 1;
+                }
+            });
+
+            preview.hidden = visibleCount === 0;
+            empty.hidden = !manager.value || visibleCount > 0;
+            process.disabled = selectedCount === 0;
+        }
+
+        form.addEventListener('input', event => {
+            if (event.target.name.startsWith('schedule_due_')) {
+                const due = event.target;
+                due.setCustomValidity(due.valueAsDate && isWeekend(due.valueAsDate)
+                    ? 'Choose a weekday due date.' : '');
+            } else {
+                updateSchedule();
+            }
+        });
+        updateSchedule();
+    })();
+</script>
