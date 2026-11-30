@@ -36,6 +36,13 @@
             </li>
 
             <li>
+                <a class="nav-item nav-link {% if active_tab == 'pm_tasks' %}active{% endif %}"
+                   href="{% url 'pm_tasks' %}">
+                    PM Tasks
+                </a>
+            </li>
+
+            <li>
                 <a class="nav-item nav-link {% if active_tab == 'safety' %}active{% endif %}"
                    href="{% url 'safety_home' %}">
                     Safety

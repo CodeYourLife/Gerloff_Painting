@@ -15,7 +15,8 @@ from changeorder.models import (
 )
 from submittals.models import *
 from wallcovering.models import *
-from jobs.models import Orders
+from jobs.models import Jobs, Orders
+from jobs.JobMisc import ensure_start_date_task, ensure_work_order_task
 from accounts.identity_email import normalize_identity_email
 
 
@@ -46,6 +47,42 @@ def delete_all_submittals():
 
 def just_print_hello():
     print("Hello Joe 👋")
+
+def backfill_open_job_pm_tasks():
+    """Create missing PM tasks for open jobs based on their current status."""
+    work_order_tasks_created = 0
+    start_date_tasks_created = 0
+    skipped_jobs = 0
+    fallback_added_by = (
+        Employees.objects
+        .filter(active=True)
+        .exclude(job_title__description="Painter")
+        .order_by("id")
+        .first()
+    )
+
+    with transaction.atomic():
+        open_jobs = Jobs.objects.filter(is_closed=False).select_related("project_manager")
+        for job in open_jobs.iterator():
+            added_by = job.project_manager or fallback_added_by
+            if not added_by:
+                skipped_jobs += 1
+                continue
+
+            if not job.is_work_order_done:
+                if ensure_work_order_task(job, added_by):
+                    work_order_tasks_created += 1
+
+            if job.is_start_date_guessed:
+                if ensure_start_date_task(job, added_by):
+                    start_date_tasks_created += 1
+
+    return {
+        "work_order_tasks_created": work_order_tasks_created,
+        "start_date_tasks_created": start_date_tasks_created,
+        "skipped_jobs": skipped_jobs,
+    }
+
 
 def find_duplicate_identity_emails():
     """
@@ -469,6 +506,17 @@ class Command(BaseCommand):
 
         elif action == "hello":
             just_print_hello()
+
+        elif action == "backfill_pm_tasks":
+            result = backfill_open_job_pm_tasks()
+            self.stdout.write(
+                self.style.SUCCESS(
+                    "Open-job PM task check complete. "
+                    f"Work-order tasks created: {result['work_order_tasks_created']}. "
+                    f"Start-date tasks created: {result['start_date_tasks_created']}. "
+                    f"Jobs skipped without an employee for Added By: {result['skipped_jobs']}."
+                )
+            )
 
         elif action == "duplicate_emails":
             duplicates = find_duplicate_identity_emails()
