@@ -149,8 +149,19 @@
     }
 
     .pm-task-table .task-actions {
-        min-width: 190px;
+        min-width: 250px;
         white-space: nowrap;
+    }
+
+    .pm-task-table .task-actions > .d-flex {
+        align-items: flex-start;
+        flex-wrap: nowrap !important;
+    }
+
+    .pm-task-table .task-actions .task-inline-form,
+    .pm-task-table .task-actions .task-action-button,
+    .pm-task-table .task-actions .task-date-adjust-button {
+        flex: 0 0 auto;
     }
 
     .pm-task-table .task-action-button {
@@ -159,6 +170,14 @@
         line-height: 1.2;
         min-width: 76px;
         padding: .3rem .5rem;
+    }
+
+    .pm-task-table .task-date-adjust-button {
+        font-size: 1rem;
+        font-weight: 700;
+        line-height: 1.2;
+        min-width: 34px;
+        padding: .25rem .4rem;
     }
 
     .pm-task-table .task-actions .mb-1 {
@@ -514,7 +533,7 @@
                                 <td>{{ task.date_completed|date:'m/d/Y' }}</td>
                             {% else %}
                             <td class="task-actions">
-                                <div class="d-flex flex-wrap">
+                                <div class="d-flex flex-nowrap">
                                 {% if task.date_completed %}
                                     <button class="btn btn-secondary task-action-button mr-1 mb-1" type="button" disabled>Started</button>
                                 {% elif task.date_started %}
@@ -534,6 +553,24 @@
                                     <button class="btn btn-success task-action-button mb-1 finish-task-button" type="button"
                                             data-toggle="modal" data-target="#finishTaskModal" data-task-id="{{ task.id }}">Finished</button>
                                 {% endif %}
+                                <form method="post" class="task-inline-form mr-1 mb-1" onclick="event.stopPropagation();">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="adjust_due_date">
+                                    <input type="hidden" name="task_id" value="{{ task.id }}">
+                                    <input type="hidden" name="days" value="-1">
+                                    <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
+                                    <button class="btn btn-outline-secondary task-date-adjust-button" type="submit"
+                                            title="Move due date back one day" aria-label="Move due date back one day">&uarr;</button>
+                                </form>
+                                <form method="post" class="task-inline-form mb-1" onclick="event.stopPropagation();">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="adjust_due_date">
+                                    <input type="hidden" name="task_id" value="{{ task.id }}">
+                                    <input type="hidden" name="days" value="1">
+                                    <input type="hidden" name="employee_filter" value="{{ employee_filter }}">
+                                    <button class="btn btn-outline-secondary task-date-adjust-button" type="submit"
+                                            title="Move due date forward one day" aria-label="Move due date forward one day">&darr;</button>
+                                </form>
                                 </div>
                             </td>
                             {% endif %}

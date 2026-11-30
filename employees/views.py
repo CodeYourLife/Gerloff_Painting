@@ -1886,6 +1886,52 @@ def pm_tasks(request):
                     description=note_description,
                 )
                 messages.success(request, "Task marked complete.")
+            elif action == "adjust_due_date":
+                try:
+                    days = int(request.POST.get("days", ""))
+                except (TypeError, ValueError):
+                    days = 0
+
+                if days not in (-1, 1):
+                    messages.error(request, "The due date can only be moved one day at a time.")
+                else:
+                    arrow_note_exists = PMTaskNotes.objects.filter(
+                        task=task,
+                        date=date.today(),
+                        description="Used arrow to move date",
+                    ).exists()
+
+                    if task.due_date is None:
+                        current_view_tasks = PMTasks.objects.filter(date_completed__isnull=True)
+                        posted_employee_filter = request.POST.get("employee_filter", "")
+                        if posted_employee_filter:
+                            try:
+                                current_view_tasks = current_view_tasks.filter(
+                                    assigned_employee_id=int(posted_employee_filter)
+                                )
+                            except ValueError:
+                                pass
+
+                        highest_due_date = current_view_tasks.aggregate(
+                            max_due_date=Max("due_date")
+                        )["max_due_date"]
+                        task.due_date = (
+                            highest_due_date + timedelta(days=1)
+                            if highest_due_date
+                            else date.today() + timedelta(days=1)
+                        )
+                    else:
+                        task.due_date = task.due_date + timedelta(days=days)
+
+                    task.save(update_fields=["due_date"])
+                    if not arrow_note_exists:
+                        PMTaskNotes.objects.create(
+                            task=task,
+                            employee=current_employee,
+                            date=date.today(),
+                            description="Used arrow to move date",
+                        )
+                    messages.success(request, "Task due date updated.")
             elif action == "reopen_task":
                 reopen_notes = request.POST.get("reopen_notes", "").strip()
                 task.date_completed = None
