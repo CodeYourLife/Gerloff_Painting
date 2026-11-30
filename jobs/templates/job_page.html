@@ -1627,7 +1627,11 @@ float: left !important;
             <button class="btn btn-link{% if not pm_tasks_expanded %} collapsed{% endif %}" type="button"
                     data-toggle="collapse" data-target="#collapsePmTasks"
                     aria-expanded="{{ pm_tasks_expanded|yesno:'true,false' }}" aria-controls="collapsePmTasks">
-                {{ open_pm_tasks|length }} - Open PM Tasks
+                {% if show_completed_pm_tasks %}
+                    {{ completed_pm_tasks|length }} - Completed PM Tasks
+                {% else %}
+                    {{ open_pm_tasks|length }} - Open PM Tasks
+                {% endif %}
             </button>
         </h5>
     </div>
@@ -1635,12 +1639,21 @@ float: left !important;
         <div class="card-body">
             <div class="mb-3">
                 <a class="btn btn-outline-primary mr-1" href="{% url 'pm_tasks' %}">Go to Task Page</a>
+                {% if show_completed_pm_tasks %}
+                    <a class="btn btn-outline-secondary mr-1" href="{% url 'job_page' job.job_number %}?pm_tasks=1#headingPmTasks">Show Open Tasks</a>
+                {% else %}
+                    <a class="btn btn-outline-secondary mr-1" href="{% url 'job_page' job.job_number %}?pm_tasks=1&amp;pm_tasks_completed=1#headingPmTasks">Show Completed Tasks</a>
+                {% endif %}
                 <button class="btn btn-success" type="button" data-toggle="modal" data-target="#addTaskModal"
                         {% if job.is_closed %}disabled title="New tasks can only be linked to open jobs"{% endif %}>
                     Add New Task
                 </button>
             </div>
-            {% include 'pm_tasks_table.html' with tasks=open_pm_tasks read_only=True only %}
+            {% if show_completed_pm_tasks %}
+                {% include 'pm_tasks_table.html' with tasks=completed_pm_tasks read_only=True show_closed=True only %}
+            {% else %}
+                {% include 'pm_tasks_table.html' with tasks=open_pm_tasks read_only=True only %}
+            {% endif %}
         </div>
     </div>
 </div>

@@ -1908,19 +1908,29 @@ def job_page(request, jobnumber):
         send_data['can_view_pm_tasks'] = Employees.objects.filter(user=request.user).exists()
         if send_data['can_view_pm_tasks']:
             send_data['pm_tasks_expanded'] = request.GET.get('pm_tasks') == '1'
+            send_data['show_completed_pm_tasks'] = request.GET.get('pm_tasks_completed') == '1'
             if not selectedjob.is_closed:
                 send_data['assignment_employees'] = (
                     send_data['estimator_pm_employees']
                     .filter(active=True)
                     .order_by('last_name', 'first_name')
                 )
-            send_data['open_pm_tasks'] = (
+            open_pm_tasks = (
                 selectedjob.pm_tasks
                 .filter(date_completed__isnull=True)
                 .select_related('assigned_employee', 'job')
                 .prefetch_related('notes__employee')
                 .order_by(F('due_date').asc(nulls_last=True), 'id')
             )
+            completed_pm_tasks = (
+                selectedjob.pm_tasks
+                .filter(date_completed__isnull=False)
+                .select_related('assigned_employee', 'job')
+                .prefetch_related('notes__employee')
+                .order_by('-date_completed', '-id')
+            )
+            send_data['open_pm_tasks'] = open_pm_tasks
+            send_data['completed_pm_tasks'] = completed_pm_tasks
         send_data['safety_inspections'] = (
             JobsiteSafetyInspection.objects
             .filter(job=selectedjob)
