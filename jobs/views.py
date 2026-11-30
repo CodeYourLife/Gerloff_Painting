@@ -28,7 +28,16 @@ from equipment.filters import JobsFilter
 from equipment.models import Inventory
 from equipment.tables import JobsTable
 from jobs.filters import JobNotesFilter
-from jobs.JobMisc import start_date_change, gerloff_super_change, gerloff_estimator_pm_change
+from jobs.JobMisc import (
+    start_date_change,
+    gerloff_super_change,
+    gerloff_estimator_pm_change,
+    reassign_open_work_order_tasks,
+    ensure_work_order_task,
+    ensure_start_date_task,
+    complete_start_date_tasks,
+    complete_all_job_tasks,
+)
 from jobs.models import *
 from jobs.models import ClockSharkTimeEntry, Jobs
 from jobs.models import Jobs
@@ -59,6 +68,32 @@ from jobs.exchange_public_folders import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _complete_work_order_pm_task(job, employee=None):
+    work_order_tasks = (
+        PMTasks.objects
+        .filter(
+            job=job,
+            is_work_order=True,
+            date_completed__isnull=True,
+        )
+        .select_related("assigned_employee", "added_by")
+    )
+    completed_count = 0
+    for work_order_task in work_order_tasks:
+        work_order_task.date_started = work_order_task.date_started or date.today()
+        work_order_task.date_completed = date.today()
+        work_order_task.save(update_fields=["date_started", "date_completed"])
+        PMTaskNotes.objects.create(
+            task=work_order_task,
+            employee=employee or work_order_task.assigned_employee or work_order_task.added_by,
+            date=date.today(),
+            description="Task Finished",
+        )
+        completed_count += 1
+
+    return completed_count
 
 
 @login_required(login_url='/accounts/login')
@@ -289,6 +324,18 @@ def update_job_info(request, jobnumber):
             selectedjob.submittals_needed = checkbox_value('has_submittals')
             selectedjob.is_bonded = checkbox_value('is_bonded')
             selectedjob.save()
+            acting_employee = Employees.objects.filter(user=request.user).first()
+            if selectedjob.is_start_date_guessed:
+                ensure_start_date_task(selectedjob, acting_employee)
+            else:
+                complete_start_date_tasks(selectedjob, employee=acting_employee)
+            if selectedjob.is_work_order_done:
+                _complete_work_order_pm_task(
+                    selectedjob,
+                    employee=Employees.objects.filter(user=request.user).first(),
+                )
+            else:
+                ensure_work_order_task(selectedjob, acting_employee)
 
         # 3 - wage rates, spray and brush/roll rates
         elif section == "wage_rates":
@@ -734,6 +781,7 @@ def audit_MC_open_jobs(request):
                         x.previously_closed_date = date.today()
                         x.ar_closed_date = date.today()
                         x.save()
+                        complete_all_job_tasks(x, employee=note_user)
                         JobNotes.objects.create(
                             job_number=x,
                             note="Job closed by MC Booked Jobs upload because this job was not listed as Open in the uploaded Management Console report. No closed job number was assigned by this upload.",
@@ -945,6 +993,10 @@ def upload_new_job(request):
             if sheet_obj.cell(row=36, column=2).value: job.is_off_hours = True
             job.start_date_checked = date.today()
             job.save()
+            booking_employee = Employees.objects.get(user=request.user)
+            ensure_work_order_task(job, booking_employee)
+            if job.is_start_date_guessed:
+                ensure_start_date_task(job, booking_employee)
             if job.has_wallcovering:
                 Wallcovering.objects.create(
                     job_number=job,
@@ -966,11 +1018,11 @@ def upload_new_job(request):
                                         "%m/%d/%Y") + " " + sheet_obj.cell(row=258,
                                                                            column=2).value,
                                     type="auto_start_date_note", date=date.today(),
-                                    user=Employees.objects.get(user=request.user))
+                                    user=booking_employee)
             JobNotes.objects.create(job_number=job,
                                     note=temp_note,
                                     type="auto_booking_note", date=date.today(),
-                                    user=Employees.objects.get(user=request.user))
+                                    user=booking_employee)
             email_body = "New Job Booked \n" + job.job_number + "\n" + job.job_name + "\n" + job.client.company
             check_sender = Employees.objects.filter(user=request.user).first() if request.user.is_authenticated else None
             sender = check_sender.email if check_sender else "operations@gerloffpainting.com"
@@ -2341,10 +2393,12 @@ def close_job(request, job_number):
     job.was_previously_closed = True
     job.previously_closed_date = date.today()
     job.save()
+    closing_employee = Employees.objects.filter(user=request.user).first()
+    complete_all_job_tasks(job, employee=closing_employee)
     JobNotes.objects.create(job_number=job,
                             note=f"Job Closed. Closed Job Number {job.closed_job_number}",
                             type="auto_misc_note",
-                            user=Employees.objects.get(user=request.user),
+                            user=closing_employee,
                             date=date.today())
     if job.current_contract_amount() != 0:
         final_contract_amount = int(job.current_contract_amount())
@@ -2489,6 +2543,8 @@ def complete_work_order(request):
 
         job.is_work_order_done = True
         job.save()
+
+        _complete_work_order_pm_task(job)
 
         return JsonResponse({
             "success": True,
@@ -2691,6 +2747,9 @@ def import_pm_from_mc(request):
 
         job.project_manager = employee
         job.save()
+        if project_manager_changed:
+            author = Employees.objects.filter(user=request.user).first() if request.user.is_authenticated else None
+            reassign_open_work_order_tasks(job, employee, author=author)
         if project_manager_changed:
             recipients=['joe@gerloffpainting.com']
             check_sender = Employees.objects.filter(user=request.user).first() if request.user.is_authenticated else None

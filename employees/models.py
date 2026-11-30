@@ -208,6 +208,61 @@ class Employees(UniqueIdentityEmailMixin, models.Model):
             "assigned_inventory": assigned_inventory,
         }
 
+
+class PMTasks(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    date_added = models.DateField(default=date.today)
+    date_started = models.DateField(null=True, blank=True)
+    date_completed = models.DateField(null=True, blank=True)
+    assigned_employee = models.ForeignKey(
+        Employees,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="pm_tasks_assigned",
+    )
+    description = models.CharField(max_length=2000)
+    job = models.ForeignKey(
+        "jobs.Jobs",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="pm_tasks",
+    )
+    due_date = models.DateField(null=True, blank=True)
+    is_work_order = models.BooleanField(default=False)
+    is_start_date = models.BooleanField(default=False)
+    added_by = models.ForeignKey(
+        Employees,
+        on_delete=models.PROTECT,
+        related_name="pm_tasks_added",
+    )
+
+    class Meta:
+        ordering = ("date_completed", "due_date", "id")
+
+    def __str__(self):
+        return self.description
+
+
+class PMTaskNotes(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    task = models.ForeignKey(
+        PMTasks,
+        on_delete=models.CASCADE,
+        related_name="notes",
+    )
+    employee = models.ForeignKey(
+        Employees,
+        on_delete=models.PROTECT,
+        related_name="pm_task_notes",
+    )
+    date = models.DateField(default=date.today)
+    description = models.CharField(max_length=2000)
+
+    class Meta:
+        ordering = ("-date", "-id")
+
 class EmployeeJob(models.Model):
     employee = models.ForeignKey(Employees, on_delete=models.PROTECT)
     job = models.ForeignKey(

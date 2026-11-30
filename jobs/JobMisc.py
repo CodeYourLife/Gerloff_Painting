@@ -36,6 +36,7 @@ def start_date_change(job, newdate, status, note, author, did_date_change, notif
     if did_date_change == True:
         job.start_date = newdate
         job.is_start_date_guessed = False
+        complete_start_date_tasks(job, employee=author)
 
         JobNotes.objects.create(job_number=job,
                                 note="Start Date Changed to " + newdate + ". " + note + ". " + statusnote,
@@ -61,6 +62,80 @@ def start_date_change(job, newdate, status, note, author, did_date_change, notif
                 success=False
     job.save()
     return success
+
+
+def ensure_start_date_task(job, added_by):
+    if not job.is_start_date_guessed:
+        return
+
+    if PMTasks.objects.filter(
+        job=job,
+        is_start_date=True,
+        date_completed__isnull=True,
+    ).exists():
+        return None
+
+    task = PMTasks.objects.create(
+        date_added=date.today(),
+        assigned_employee=job.project_manager,
+        description="Finalize Start Date",
+        job=job,
+        is_start_date=True,
+        added_by=added_by,
+    )
+    PMTaskNotes.objects.create(
+        task=task,
+        employee=added_by,
+        date=date.today(),
+        description=f"Added By {added_by}",
+    )
+    return task
+
+
+def complete_start_date_tasks(job, employee=None):
+    incomplete_tasks = (
+        PMTasks.objects
+        .filter(
+            job=job,
+            is_start_date=True,
+            date_completed__isnull=True,
+        )
+        .select_related("assigned_employee", "added_by")
+    )
+
+    for task in incomplete_tasks:
+        task.date_started = task.date_started or date.today()
+        task.date_completed = date.today()
+        task.save(update_fields=["date_started", "date_completed"])
+        PMTaskNotes.objects.create(
+            task=task,
+            employee=employee or task.assigned_employee or task.added_by,
+            date=date.today(),
+            description="Task Finished",
+        )
+
+
+def complete_all_job_tasks(job, employee=None):
+    incomplete_tasks = (
+        PMTasks.objects
+        .filter(job=job, date_completed__isnull=True)
+        .select_related("assigned_employee", "added_by")
+    )
+    completed_count = 0
+
+    for task in incomplete_tasks:
+        task.date_started = task.date_started or date.today()
+        task.date_completed = date.today()
+        task.save(update_fields=["date_started", "date_completed"])
+        PMTaskNotes.objects.create(
+            task=task,
+            employee=employee or task.assigned_employee or task.added_by,
+            date=date.today(),
+            description="Task Finished - Job Closed",
+        )
+        completed_count += 1
+
+    return completed_count
 
 
 def gerloff_super_change(job, superintendent, author):
@@ -191,6 +266,56 @@ def gerloff_super_change(job, superintendent, author):
     }
 
 
+def reassign_open_work_order_tasks(job, project_manager, author=None):
+    open_work_order_tasks = PMTasks.objects.filter(
+        job=job,
+        is_work_order=True,
+        date_completed__isnull=True,
+    ).select_related("assigned_employee")
+
+    for task in open_work_order_tasks:
+        if task.assigned_employee_id == project_manager.id:
+            continue
+
+        previous_assignee = str(task.assigned_employee) if task.assigned_employee else "Unassigned"
+        task.assigned_employee = project_manager
+        task.save(update_fields=["assigned_employee"])
+        PMTaskNotes.objects.create(
+            task=task,
+            employee=author or project_manager,
+            date=date.today(),
+            description=(
+                f"Work order task reassigned from {previous_assignee} "
+                f"to {project_manager}"
+            ),
+        )
+
+
+def ensure_work_order_task(job, added_by):
+    if PMTasks.objects.filter(
+        job=job,
+        is_work_order=True,
+        date_completed__isnull=True,
+    ).exists():
+        return None
+
+    task = PMTasks.objects.create(
+        date_added=date.today(),
+        assigned_employee=job.project_manager,
+        description="Complete Field Docs",
+        job=job,
+        is_work_order=True,
+        added_by=added_by,
+    )
+    PMTaskNotes.objects.create(
+        task=task,
+        employee=added_by,
+        date=date.today(),
+        description=f"Added By {added_by}",
+    )
+    return task
+
+
 def gerloff_estimator_pm_change(job, estimator, project_manager, author):
     changes = []
 
@@ -215,9 +340,12 @@ def gerloff_estimator_pm_change(job, estimator, project_manager, author):
             date=date.today()
         )
 
+    project_manager_changed = job.project_manager_id != project_manager.id
     job.estimator = estimator
     job.project_manager = project_manager
     job.save()
+    if project_manager_changed:
+        reassign_open_work_order_tasks(job, project_manager, author=author)
 
     author_email = (author.email or "").strip()
     sender = author_email or "bridgette@gerloffpainting.com"

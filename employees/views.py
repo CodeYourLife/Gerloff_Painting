@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
-from django.db.models import Q, Max, Count
+from django.db.models import Q, Max, Count, F
 from django.http import JsonResponse, HttpResponse, FileResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404, reverse
 from django.template.loader import get_template
@@ -1788,6 +1788,264 @@ def new_mentorship(request):
                                        note="New mentorship added")
         return redirect('mentorships', id=new_item.id)
     return render(request, "new_mentorship.html", send_data)
+
+
+@login_required(login_url='/accounts/login')
+def pm_tasks(request):
+    """List and update project-management tasks."""
+    current_employee = Employees.objects.filter(user=request.user).first()
+    if current_employee is None:
+        messages.error(request, "Your login is not linked to an employee record.")
+        return redirect("employees_home")
+
+    employee_filter = request.GET.get("employee", "")
+    show_closed = request.GET.get("closed") == "1"
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        task_id = request.POST.get("task_id")
+
+        if action == "create_task":
+            description = request.POST.get("description", "").strip()
+            additional_notes = request.POST.get("additional_notes", "").strip()
+            due_date_value = request.POST.get("due_date", "")
+            assigned_employee_id = request.POST.get("assigned_employee", "")
+            job_number = request.POST.get("job", "")
+
+            if not description:
+                messages.error(request, "A task description is required.")
+            else:
+                try:
+                    due_date = date.fromisoformat(due_date_value) if due_date_value else None
+                    assigned_employee = (
+                        Employees.objects.get(id=assigned_employee_id, active=True)
+                        if assigned_employee_id else None
+                    )
+                    job = (
+                        Jobs.objects.get(job_number=job_number, is_closed=False)
+                        if job_number else None
+                    )
+                except (ValueError, Employees.DoesNotExist, Jobs.DoesNotExist):
+                    messages.error(request, "Please select valid values for the employee, job, and due date.")
+                else:
+                    task = PMTasks.objects.create(
+                        date_added=date.today(),
+                        assigned_employee=assigned_employee,
+                        description=description,
+                        job=job,
+                        due_date=due_date,
+                        added_by=current_employee,
+                    )
+                    PMTaskNotes.objects.create(
+                        task=task,
+                        employee=current_employee,
+                        date=date.today(),
+                        description=(
+                            f"Added By {current_employee}"
+                            + (f" - {additional_notes}" if additional_notes else "")
+                        ),
+                    )
+                    messages.success(request, "PM task added.")
+
+        elif task_id:
+            task = get_object_or_404(PMTasks, id=task_id)
+            if action == "start_task":
+                if task.date_started is None:
+                    task.date_started = date.today()
+                    task.save(update_fields=["date_started"])
+                    PMTaskNotes.objects.create(
+                        task=task,
+                        employee=current_employee,
+                        date=date.today(),
+                        description="Task Started",
+                    )
+                    messages.success(request, "Task marked started.")
+            elif action == "unstart_task":
+                task.date_started = None
+                task.date_completed = None
+                task.save(update_fields=["date_started", "date_completed"])
+                PMTaskNotes.objects.create(
+                    task=task,
+                    employee=current_employee,
+                    date=date.today(),
+                    description="Task Marked Not Started",
+                )
+                messages.success(request, "Task marked not started.")
+            elif action == "complete_task":
+                completion_notes = request.POST.get("completion_notes", "").strip()
+                task.date_started = task.date_started or date.today()
+                task.date_completed = date.today()
+                task.save(update_fields=["date_started", "date_completed"])
+                note_description = "Task Finished"
+                if completion_notes:
+                    note_description += f" - {completion_notes}"
+                PMTaskNotes.objects.create(
+                    task=task,
+                    employee=current_employee,
+                    date=date.today(),
+                    description=note_description,
+                )
+                messages.success(request, "Task marked complete.")
+            elif action == "reopen_task":
+                reopen_notes = request.POST.get("reopen_notes", "").strip()
+                task.date_completed = None
+                task.save(update_fields=["date_completed"])
+                note_description = "Changed to Incomplete"
+                if reopen_notes:
+                    note_description += f" - {reopen_notes}"
+                PMTaskNotes.objects.create(
+                    task=task,
+                    employee=current_employee,
+                    date=date.today(),
+                    description=note_description,
+                )
+                messages.success(request, "Task changed to incomplete.")
+            elif action == "add_note":
+                note_description = request.POST.get("note_description", "").strip()
+                if not note_description:
+                    messages.error(request, "Enter a note before adding it.")
+                else:
+                    PMTaskNotes.objects.create(
+                        task=task,
+                        employee=current_employee,
+                        date=date.today(),
+                        description=note_description,
+                    )
+                    messages.success(request, "Task note added.")
+            elif action == "edit_task":
+                description = request.POST.get("description", "").strip()
+                change_notes = request.POST.get("change_notes", "").strip()
+                due_date_value = request.POST.get("due_date", "")
+                assigned_employee_id = request.POST.get("assigned_employee", "")
+                job_number = request.POST.get("job", "")
+
+                if not description:
+                    messages.error(request, "A task description is required.")
+                else:
+                    try:
+                        due_date = date.fromisoformat(due_date_value) if due_date_value else None
+                        assigned_employee = (
+                            Employees.objects.get(id=assigned_employee_id, active=True)
+                            if assigned_employee_id else None
+                        )
+                        job = (
+                            Jobs.objects.get(job_number=job_number, is_closed=False)
+                            if job_number else None
+                        )
+                    except (ValueError, Employees.DoesNotExist, Jobs.DoesNotExist):
+                        messages.error(request, "Please select valid values for the employee, job, and due date.")
+                    else:
+                        old_description = task.description
+                        old_assigned_employee = task.assigned_employee
+                        old_job = task.job
+                        old_due_date = task.due_date
+                        changes = []
+
+                        if old_description != description:
+                            changes.append(
+                                f"description changed from {old_description} to {description}"
+                            )
+
+                        old_assignee_name = str(old_assigned_employee) if old_assigned_employee else "Unassigned"
+                        new_assignee_name = str(assigned_employee) if assigned_employee else "Unassigned"
+                        if old_assignee_name != new_assignee_name:
+                            changes.append(
+                                f"assigned employee changed from {old_assignee_name} to {new_assignee_name}"
+                            )
+
+                        old_job_name = (
+                            f"{old_job.job_number} - {old_job.job_name}"
+                            if old_job else "No job"
+                        )
+                        new_job_name = (
+                            f"{job.job_number} - {job.job_name}"
+                            if job else "No job"
+                        )
+                        if old_job_name != new_job_name:
+                            changes.append(f"job changed from {old_job_name} to {new_job_name}")
+
+                        old_due_date_display = old_due_date.strftime("%m/%d/%Y") if old_due_date else "No due date"
+                        new_due_date_display = due_date.strftime("%m/%d/%Y") if due_date else "No due date"
+                        if old_due_date != due_date:
+                            changes.append(
+                                f"due date changed from {old_due_date_display} to {new_due_date_display}"
+                            )
+
+                        task.description = description
+                        task.assigned_employee = assigned_employee
+                        task.job = job
+                        task.due_date = due_date
+                        task.save(update_fields=["description", "assigned_employee", "job", "due_date"])
+                        if changes or change_notes:
+                            note_description = "; ".join(changes)
+                            if change_notes:
+                                if note_description:
+                                    note_description += f" - {change_notes}"
+                                else:
+                                    note_description = change_notes
+                            PMTaskNotes.objects.create(
+                                task=task,
+                                employee=current_employee,
+                                date=date.today(),
+                                description=note_description,
+                            )
+                        messages.success(request, "PM task updated.")
+
+        redirect_query = []
+        posted_employee_filter = request.POST.get("employee_filter", "")
+        if posted_employee_filter:
+            redirect_query.append(f"employee={posted_employee_filter}")
+        if request.POST.get("show_closed") == "1":
+            redirect_query.append("closed=1")
+        redirect_url = reverse("pm_tasks")
+        if redirect_query:
+            redirect_url += "?" + "&".join(redirect_query)
+        return redirect(redirect_url)
+
+    employees = Employees.objects.order_by("-active", "last_name", "first_name")
+    assignment_employees = (
+        Employees.objects
+        .filter(active=True)
+        .exclude(job_title__description="Painter")
+        .order_by("last_name", "first_name")
+    )
+    filter_employees = (
+        Employees.objects
+        .filter(
+            pm_tasks_assigned__isnull=False,
+            pm_tasks_assigned__date_completed__isnull=True,
+        )
+        .distinct()
+        .order_by("-active", "last_name", "first_name")
+    )
+    tasks = (
+        PMTasks.objects
+        .filter(date_completed__isnull=not show_closed)
+        .select_related("assigned_employee", "added_by", "job")
+        .prefetch_related("notes__employee")
+    )
+    if show_closed:
+        tasks = tasks.order_by("-date_completed", "-id")
+    else:
+        tasks = tasks.order_by(F("due_date").asc(nulls_last=True), "id")
+    if employee_filter:
+        try:
+            tasks = tasks.filter(assigned_employee_id=int(employee_filter))
+        except ValueError:
+            employee_filter = ""
+
+    send_data = {
+        "tasks": tasks,
+        "employees": employees,
+        "assignment_employees": assignment_employees,
+        "filter_employees": filter_employees,
+        "jobs": Jobs.objects.filter(is_closed=False).order_by("job_number"),
+        "employee_filter": employee_filter,
+        "show_closed": show_closed,
+        "today": date.today(),
+        "active_tab": "pm_tasks",
+    }
+    return render(request, "pm_tasks.html", send_data)
 
 
 @login_required(login_url='/accounts/login')
