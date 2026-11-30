@@ -12,7 +12,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.http import HttpResponse
-from django.db.models import Q, Max, Count
+from django.db.models import Q, Max, Count, F
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
@@ -1905,6 +1905,22 @@ def job_page(request, jobnumber):
         send_data['selectedEmployees'] = selectedEmployees
         send_data['painters'] = Employees.objects.filter(job_title__description="Painter",active=True)
         send_data['competent_persons'] = Competent_Persons.objects.filter(job=selectedjob)
+        send_data['can_view_pm_tasks'] = Employees.objects.filter(user=request.user).exists()
+        if send_data['can_view_pm_tasks']:
+            send_data['pm_tasks_expanded'] = request.GET.get('pm_tasks') == '1'
+            if not selectedjob.is_closed:
+                send_data['assignment_employees'] = (
+                    send_data['estimator_pm_employees']
+                    .filter(active=True)
+                    .order_by('last_name', 'first_name')
+                )
+            send_data['open_pm_tasks'] = (
+                selectedjob.pm_tasks
+                .filter(date_completed__isnull=True)
+                .select_related('assigned_employee', 'job')
+                .prefetch_related('notes__employee')
+                .order_by(F('due_date').asc(nulls_last=True), 'id')
+            )
         send_data['safety_inspections'] = (
             JobsiteSafetyInspection.objects
             .filter(job=selectedjob)

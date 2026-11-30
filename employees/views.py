@@ -33,6 +33,7 @@ import openpyxl
 import os
 import re
 import shutil
+from urllib.parse import urlencode
 from subcontractors.models import *
 from subcontractors import toolbox_views as sub_toolbox
 from wallcovering.models import Pending_Orders, Pending_Order_Items
@@ -1790,6 +1791,62 @@ def new_mentorship(request):
     return render(request, "new_mentorship.html", send_data)
 
 
+def _auto_schedulable_pm_tasks():
+    return PMTasks.objects.filter(
+        date_completed__isnull=True,
+        date_started__isnull=True,
+        is_work_order=True,
+        assigned_employee_id__in=Jobs.objects.values("project_manager_id"),
+        job__start_date__isnull=False,
+        job__is_start_date_guessed=False,
+    )
+
+
+def _auto_schedule_pm_tasks(request, current_employee):
+    try:
+        manager_id = int(request.POST.get("schedule_manager", ""))
+        start_date = date.fromisoformat(request.POST.get("schedule_start", ""))
+        jobs_per_day = int(request.POST.get("jobs_per_day", ""))
+        task_ids = {int(value) for value in request.POST.getlist("schedule_tasks")}
+        if manager_id < 1 or jobs_per_day < 1 or not task_ids:
+            raise ValueError
+    except ValueError:
+        messages.error(request, "Choose a project manager, a start date, jobs per day, and at least one task.")
+        return
+
+    try:
+        due_dates = {
+            task_id: date.fromisoformat(request.POST.get(f"schedule_due_{task_id}", ""))
+            for task_id in task_ids
+        }
+        if any(due < start_date or due.weekday() >= 5 for due in due_dates.values()):
+            raise ValueError
+    except ValueError:
+        messages.error(request, "Each selected task needs a weekday due date on or after the scheduling start date.")
+        return
+
+    with transaction.atomic():
+        tasks = list(
+            _auto_schedulable_pm_tasks()
+            .select_for_update()
+            .filter(assigned_employee_id=manager_id, pk__in=task_ids)
+            .order_by("job_id", "pk")
+        )
+        if len(tasks) != len(task_ids):
+            messages.error(request, "Some selected tasks are no longer eligible. Review the task list and try again.")
+            return
+
+        for task in tasks:
+            task.due_date = due_dates[task.pk]
+        PMTasks.objects.bulk_update(tasks, ["due_date"])
+        PMTaskNotes.objects.bulk_create([
+            PMTaskNotes(task=task, employee=current_employee, description="Auto scheduled")
+            for task in tasks
+        ])
+
+    messages.success(request, f"Auto scheduled {len(tasks)} PM task{'s' if len(tasks) != 1 else ''}.")
+
+
 @login_required(login_url='/accounts/login')
 def pm_tasks(request):
     """List and update project-management tasks."""
@@ -1805,7 +1862,9 @@ def pm_tasks(request):
         action = request.POST.get("action")
         task_id = request.POST.get("task_id")
 
-        if action == "create_task":
+        if action == "auto_schedule":
+            _auto_schedule_pm_tasks(request, current_employee)
+        elif action == "create_task":
             description = request.POST.get("description", "").strip()
             additional_notes = request.POST.get("additional_notes", "").strip()
             due_date_value = request.POST.get("due_date", "")
@@ -1846,6 +1905,12 @@ def pm_tasks(request):
                         ),
                     )
                     messages.success(request, "PM task added.")
+
+            if request.POST.get("return_to_job") == "1":
+                return_job = Jobs.objects.filter(pk=job_number).first()
+                if return_job is not None:
+                    job_url = reverse("job_page", args=[return_job.pk])
+                    return redirect(f"{job_url}?pm_tasks=1#headingPmTasks")
 
         elif task_id:
             task = get_object_or_404(PMTasks, id=task_id)
@@ -2045,15 +2110,15 @@ def pm_tasks(request):
                             )
                         messages.success(request, "PM task updated.")
 
-        redirect_query = []
+        redirect_query = {}
         posted_employee_filter = request.POST.get("employee_filter", "")
-        if posted_employee_filter:
-            redirect_query.append(f"employee={posted_employee_filter}")
+        if posted_employee_filter or action == "auto_schedule":
+            redirect_query["employee"] = posted_employee_filter
         if request.POST.get("show_closed") == "1":
-            redirect_query.append("closed=1")
+            redirect_query["closed"] = "1"
         redirect_url = reverse("pm_tasks")
         if redirect_query:
-            redirect_url += "?" + "&".join(redirect_query)
+            redirect_url += "?" + urlencode(redirect_query)
         return redirect(redirect_url)
 
     employees = Employees.objects.order_by("-active", "last_name", "first_name")
@@ -2093,6 +2158,12 @@ def pm_tasks(request):
         "employees": employees,
         "assignment_employees": assignment_employees,
         "filter_employees": filter_employees,
+        "schedule_managers": filter_employees.filter(pk__in=Jobs.objects.values("project_manager_id")),
+        "schedule_tasks": (
+            _auto_schedulable_pm_tasks()
+            .select_related("job")
+            .order_by("job__start_date", "job_id", "id")
+        ),
         "jobs": Jobs.objects.filter(is_closed=False).order_by("job_number"),
         "employee_filter": employee_filter,
         "show_closed": show_closed,
