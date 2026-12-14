@@ -288,7 +288,10 @@ $(document).ready(function () {
         paging: false,
         info: false,
         order: [],
-        autoWidth: false
+        autoWidth: false,
+        search: {
+            search: '{{ initial_search|escapejs }}'
+        }
     });
 
     $('.dataTables_filter').append(

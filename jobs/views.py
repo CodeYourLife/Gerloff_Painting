@@ -46,7 +46,14 @@ import shutil
 from subcontractors.models import *
 from submittals.models import *
 from submittals.models import *
-from wallcovering.models import Wallcovering, Packages, OutgoingItem, OrderItems, Pending_Orders
+from wallcovering.models import (
+    Wallcovering,
+    WallcoveringNotes,
+    Packages,
+    OutgoingItem,
+    OrderItems,
+    Pending_Orders,
+)
 import csv
 import json
 import logging
@@ -998,9 +1005,15 @@ def upload_new_job(request):
             if job.is_start_date_guessed:
                 ensure_start_date_task(job, booking_employee)
             if job.has_wallcovering:
-                Wallcovering.objects.create(
+                default_wallcovering = Wallcovering.objects.create(
                     job_number=job,
                     pattern="Default at Booking-Please Complete",
+                )
+                WallcoveringNotes.objects.create(
+                    pattern=default_wallcovering,
+                    date=date.today(),
+                    user=booking_employee,
+                    note="Wallcovering added at booking.",
                 )
             if job.special_paint_needed:
                 Wallcovering.objects.create(
