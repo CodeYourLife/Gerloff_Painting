@@ -1405,7 +1405,8 @@ def job_page(request, jobnumber):
     client_ip = get_client_ip(request)
     can_open_server_folders = is_internal_ip(client_ip)
     job_folder_status = "closed jobs" if selectedjob.is_closed else "open jobs"
-    mc_job_folder_path = rf"\\gp2022\company\Jobs\{job_folder_status.title()}\{selectedjob.job_number} {selectedjob.job_name}"
+    mc_job_name = (selectedjob.job_name or "").rstrip().rstrip("*").rstrip()
+    mc_job_folder_path = rf"\\gp2022\company\Jobs\{job_folder_status.title()}\{selectedjob.job_number} {mc_job_name}"
     lg_drawings_folder_path = os.path.join(mc_job_folder_path, "Plans")
 
     send_data["can_open_server_folders"] = can_open_server_folders
@@ -2108,6 +2109,37 @@ def get_work_day(time_raw):
         return parse_date(end_raw).date()
     return None
 
+
+def clockshark_job_name_variants(value):
+    normalized = str(value or "").strip().rstrip("*").rstrip()
+    if not normalized:
+        return []
+
+    return [
+        normalized,
+        f"{normalized} *",
+        f"{normalized}*",
+    ]
+
+
+def find_clockshark_job(job_name):
+    name_variants = clockshark_job_name_variants(job_name)
+
+    for name_variant in name_variants:
+        job = Jobs.objects.filter(job_name=name_variant).first()
+        if job:
+            return job
+
+    for name_variant in name_variants:
+        mapping = ClockSharkJobMap.objects.filter(
+            clockshark_job_name=name_variant
+        ).select_related("job").first()
+        if mapping:
+            return mapping.job
+
+    return None
+
+
 @csrf_exempt
 def clockshark_webhook(request):
     if request.headers.get("X-ZAPIER-SECRET") != settings.ZAPIER_SECRET:
@@ -2129,9 +2161,7 @@ def clockshark_webhook(request):
     clock_in_time = parse_date(start_raw) if start_raw else None
     clock_out_time = parse_date(end_raw) if end_raw else None
     if job_name:
-        job_name = str(job_name).strip()
-    if job_name.endswith("*"):
-        job_name = job_name[:-1]
+        job_name = str(job_name).strip().rstrip("*").rstrip()
 
     # Normalize to timezone-aware if needed (dateutil sometimes returns naive)
     if clock_in_time and timezone.is_naive(clock_in_time):
@@ -2152,15 +2182,7 @@ def clockshark_webhook(request):
         work_day = parse_date(end_raw).date()
 
     clockshark_id = f"{employee_first_name}|{employee_last_name}|{job_name}|{work_day}"
-    job = Jobs.objects.filter(job_name=job_name).first()
-    if not job:
-        if job_name:
-            mapping = ClockSharkJobMap.objects.filter(
-                clockshark_job_name=job_name
-            ).first()
-
-            if mapping:
-                job = mapping.job
+    job = find_clockshark_job(job_name)
 
     # ---- Case A: CLOCK IN event (has start, no end) ----
     if clock_in_time:

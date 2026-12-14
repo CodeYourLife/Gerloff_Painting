@@ -32,7 +32,7 @@ from employees.views import (
 )
 from jobs.models import *
 from jobs.models import Jobs
-from jobs.views import subtract_months
+from jobs.views import find_clockshark_job, subtract_months
 from openpyxl import load_workbook
 from accounts.identity_email import (
     EMAIL_IN_USE_MESSAGE,
@@ -2486,8 +2486,7 @@ def upload_clockshark_old(form, excel_file,notes):
                     job_number=job_number[:5]
                 if job_name:
                     job_name=str(job_name).strip()
-                if job_name.endswith("*"):
-                    job_name=job_name[:-1]
+                    job_name=job_name.rstrip("*").rstrip()
                 if lunch in (None, "", 0):
                     lunch = Decimal("0")
                 else:
@@ -2495,6 +2494,8 @@ def upload_clockshark_old(form, excel_file,notes):
                 clock_in_time=start_raw
                 clock_out_time=end_raw
                 job = Jobs.objects.filter(job_number=job_number).first()
+                if not job:
+                    job = find_clockshark_job(job_name)
                 if clock_in_time:
                     work_day = clock_in_time.date()
                 if clock_out_time:
@@ -2683,8 +2684,7 @@ def upload_clockshark(form, excel_file, notes):
                     job_number=job_number[:5]
                 if job_name:
                     job_name = str(job_name).strip()
-                    if job_name.endswith("*"):
-                        job_name = job_name[:-1]
+                    job_name = job_name.rstrip("*").rstrip()
                 else:
                     job_name = ""
                 if lunch in (None, "", 0):
@@ -2698,6 +2698,8 @@ def upload_clockshark(form, excel_file, notes):
                 clock_in_time = parse_clockshark_datetime(start_raw)
                 clock_out_time = parse_clockshark_datetime(end_raw)
                 job = Jobs.objects.filter(job_number=job_number).first()
+                if not job:
+                    job = find_clockshark_job(job_name)
                 work_day = None
 
                 if clock_in_time:
