@@ -217,6 +217,11 @@
                 Add New WC to Job
             </a>
 
+            <a href="{% url 'wallcovering_home' %}?search={{ wallcovering.job_number.job_name|urlencode }}"
+               class="btn btn-info ml-2">
+                View All VWC For This Job
+            </a>
+
         </div>
     </div>
 

@@ -52,6 +52,30 @@ def normalized_wallcovering_text(value):
     return " ".join((value or "").split()).lower()
 
 
+def is_untouched_booking_wallcovering(wallcovering):
+    text_fields = (
+        "code",
+        "estimated_unit",
+        "cut_charge",
+        "roll_width",
+        "vertical_repeat",
+        "notes",
+        "roll_length",
+        "increment_requirement",
+        "installer_notes",
+    )
+
+    return (
+        wallcovering.vendor_id is None
+        and all(not normalized_wallcovering_text(getattr(wallcovering, field)) for field in text_fields)
+        and not wallcovering.estimated_quantity
+        and not wallcovering.install_yardage
+        and not wallcovering.is_owner_furnished
+        and not wallcovering.is_random_reverse
+        and not wallcovering.is_repeat
+    )
+
+
 def default_wallcovering_package_contents(wallcovering):
     return f"{wallcovering.code or ''} {wallcovering.pattern or ''}".strip()
 
@@ -78,11 +102,8 @@ def wallcovering_change_note_text(field_name, old_value, new_value):
     old_display = wallcovering_change_note_value(old_value)
     new_display = wallcovering_change_note_value(new_value)
 
-    if field_name == "Notes":
-        if old_display == "":
-            return f"{field_name} changed to ({new_display})"
-
-        return f"{field_name} changed from ({old_display}) to ({new_display})"
+    if field_name in {"Estimator Notes", "Installer notes"}:
+        return f"{field_name} changed to ({new_display})"
 
     if old_display == "":
         return f"{field_name} changed to {new_display}"
@@ -215,6 +236,7 @@ def update_unlinked_wallcovering_submittals(wallcovering, new_vendor, new_code, 
 
 def wallcovering_home(request):
     selected_filter = request.GET.get("filter", "all")
+    initial_search = request.GET.get("search", "").strip()
 
     wallcoverings = Wallcovering.objects.select_related(
         "job_number",
@@ -364,6 +386,7 @@ def wallcovering_home(request):
     return render(request, "wallcovering_home.html", {
         "wallcoverings": wallcovering_list,
         "selected_filter": selected_filter,
+        "initial_search": initial_search,
     })
 
 
@@ -1028,8 +1051,8 @@ def wallcovering_new(request):
             "roll_length": request.POST.get("roll_length"),
             "vertical_repeat": request.POST.get("vertical_repeat"),
             "cut_charge": request.POST.get("cut_charge"),
-            "notes": request.POST.get("notes"),
-            "installer_notes": request.POST.get("installer_notes"),
+            "notes": (request.POST.get("notes") or "").strip(),
+            "installer_notes": (request.POST.get("installer_notes") or "").strip(),
             "is_owner_furnished": bool(request.POST.get("is_owner_furnished")),
             "is_random_reverse": bool(request.POST.get("is_random_reverse")),
             "is_repeat": bool(request.POST.get("is_repeat")),
@@ -1042,6 +1065,9 @@ def wallcovering_new(request):
             is_void=False
         ).first()
 
+        if wallcovering and not is_untouched_booking_wallcovering(wallcovering):
+            wallcovering = None
+
         if wallcovering:
             for field, value in wallcovering_defaults.items():
                 setattr(wallcovering, field, value)
@@ -1049,6 +1075,22 @@ def wallcovering_new(request):
             messages.success(request, "Updated the default wallcovering created at booking.")
         else:
             wallcovering = Wallcovering.objects.create(**wallcovering_defaults)
+
+        employee = Employees.objects.filter(user=request.user).first()
+        if employee:
+            note_parts = ["Wallcovering added"]
+            if wallcovering.notes:
+                note_parts.append(f"Estimator Notes: {wallcovering.notes}")
+            if wallcovering.installer_notes:
+                note_parts.append(f"Installer Notes: {wallcovering.installer_notes}")
+
+            WallcoveringNotes.objects.create(
+                pattern=wallcovering,
+                date=date.today(),
+                user=employee,
+                note=". ".join(note_parts),
+            )
+
         if wallcovering.is_owner_furnished == False:
             existing_submittal = SubmittalItems.objects.filter(description = "Wallcovering Submittal",job_number=selected_job).first()
 
@@ -1130,7 +1172,7 @@ def wallcovering_edit(request, wallcovering_id):
             "Roll length": wallcovering.roll_length or "",
             "Vertical repeat": wallcovering.vertical_repeat or "",
             "Cut charge": wallcovering.cut_charge or "",
-            "Notes": wallcovering.notes or "",
+            "Estimator Notes": wallcovering.notes or "",
             "Installer notes": wallcovering.installer_notes or "",
             "Owner furnished": wallcovering.is_owner_furnished,
             "Random match": wallcovering.is_random_reverse,
@@ -1150,7 +1192,7 @@ def wallcovering_edit(request, wallcovering_id):
             "Roll length": request.POST.get("roll_length") or "",
             "Vertical repeat": request.POST.get("vertical_repeat") or "",
             "Cut charge": request.POST.get("cut_charge") or "",
-            "Notes": request.POST.get("notes") or "",
+            "Estimator Notes": request.POST.get("notes") or "",
             "Installer notes": request.POST.get("installer_notes") or "",
             "Owner furnished": bool(request.POST.get("is_owner_furnished")),
             "Random match": bool(request.POST.get("is_random_reverse")),
