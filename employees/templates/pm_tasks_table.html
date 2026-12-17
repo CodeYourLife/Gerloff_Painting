@@ -41,7 +41,7 @@
                             {% endif %}
                         </td>
                         <td>{% if task.assigned_employee %}{{ task.assigned_employee }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}</td>
-                        <td>{% if task.job %}{{ task.job.job_name }}{% else %}<span class="text-muted">No job</span>{% endif %}</td>
+                        <td>{% if task.job %}{{ task.job.job_number }} - {{ task.job.job_name }}{% else %}<span class="text-muted">No job</span>{% endif %}</td>
                         <td>{{ task.date_added|date:'m/d/Y' }}</td>
                         <td>{% if task.due_date %}{{ task.due_date|date:'m/d/Y' }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
                         {% if show_closed %}
